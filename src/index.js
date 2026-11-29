@@ -141,8 +141,8 @@ function addCreateOptions(sub) {
   sub.addStringOption(o => o.setName('duration').setDescription('Örn: 1 hour, 2 days veya Discord zaman damgası').setRequired(true));
   sub.addIntegerOption(o => o.setName('winners').setDescription('Kazanan sayısı').setMinValue(1).setMaxValue(50).setRequired(true));
   sub.addStringOption(o => o.setName('prize').setDescription('Ödül').setMaxLength(200).setRequired(true));
-  sub.addStringOption(o => o.setName('use-template').setDescription('Kayıtlı şablon adı'));
   sub.addChannelOption(o => o.setName('channel').setDescription('Çekiliş kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true));
+  sub.addStringOption(o => o.setName('use-template').setDescription('Kayıtlı şablon adı'));
   sub.addUserOption(o => o.setName('host').setDescription('Düzenleyen kişi'));
   sub.addStringOption(o => o.setName('extra-entries').setDescription('Rol ekstra hakları: @rol 5, @rol 10'));
   sub.addStringOption(o => o.setName('giveaway-create-message').setDescription('Oluşturulunca gönderilecek mesaj').setMaxLength(1500));
