@@ -56,11 +56,17 @@ function embed(g) {
   return e;
 }
 function buttons(g) {
-  return [new ActionRowBuilder().addComponents(
+  const rows = [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('gw_join:' + g.id).setLabel('🎉 Katıl').setStyle(ButtonStyle.Success).setDisabled(g.ended),
     new ButtonBuilder().setCustomId('gw_leave:' + g.id).setLabel('Çekilişten ayrıl').setStyle(ButtonStyle.Secondary).setDisabled(g.ended),
     new ButtonBuilder().setCustomId('gw_list:' + g.id).setLabel('Katılımcıları gör').setStyle(ButtonStyle.Primary)
   )];
+  if (g.ended && g.claimMs && g.winners && g.winners.length) {
+    rows.push(new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('gw_claim:' + g.id).setLabel('Ödülü talep et').setStyle(ButtonStyle.Success)
+    ));
+  }
+  return rows;
 }
 function userStats(guildId, userId) { return stats[guildId]?.[userId] || { total: 0, messages: [] }; }
 function countSince(s, ms) { return (s.messages || []).filter(t => t >= Date.now() - ms).length; }
@@ -292,6 +298,12 @@ client.on('interactionCreate', async i => {
       if (action === 'gw_list') {
         const list = g.entries.slice(0, 50).map((id, n) => (n + 1) + '. <@' + id + '>').join('\n') || 'Henüz katılan yok.';
         return i.reply({ content: '**Katılımcılar (' + g.entries.length + '):**\n' + list + (g.entries.length > 50 ? '\n... diğerleri' : ''), ephemeral: true, allowedMentions: { parse: [] } });
+      }
+      if (action === 'gw_claim') {
+        if (!g.ended || !g.winners.includes(i.user.id)) return i.reply({ content: 'Bu ödülü talep etme hakkın yok.', ephemeral: true });
+        if (g.claimed.includes(i.user.id)) return i.reply({ content: 'Ödülünü zaten talep ettin.', ephemeral: true });
+        g.claimed.push(i.user.id); save(GIVEAWAYS, giveaways);
+        return i.reply({ content: 'Ödül talebin alındı!', ephemeral: true });
       }
       if (g.ended) return i.reply({ content: 'Bu çekiliş sona ermiş.', ephemeral: true });
       if (action === 'gw_join') {
