@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   Client, GatewayIntentBits, SlashCommandBuilder, ChannelType, EmbedBuilder,
-  REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits
+  REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits,
+  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder
 } = require('discord.js');
 
 const DATA = path.join(__dirname, '..', 'data');
@@ -16,6 +17,87 @@ function save(file, value) { fs.writeFileSync(file, JSON.stringify(value, null, 
 const giveaways = read(GIVEAWAYS, {});
 const stats = read(STATS, {});
 const templates = read(TEMPLATES, {});
+
+const WELCOME_FILE = path.join(DATA, 'welcome-settings.json');
+const welcomeSettings = read(WELCOME_FILE, {});
+const panelTargets = new Map();
+function defaultGreeting() {
+  return { enabled: true, channelId: null, title: '# Sunucumuza Yeni Biri Katıldı!',
+    message: '## Merhaba {user_mention}! Sunucumuza katıldığın için teşekkürler.',
+    mode: 'both', background: '', links: [], accentColor: 0x5865F2,
+    fontColor: '#FFFFFF', border: true, animation: true, pingDelete: false };
+}
+function greetingConfig(guildId, type) {
+  welcomeSettings[guildId] ||= {};
+  welcomeSettings[guildId][type] ||= defaultGreeting();
+  return welcomeSettings[guildId][type];
+}
+function saveGreetings() { save(WELCOME_FILE, welcomeSettings); }
+function greetingText(value, member) {
+  return String(value || '').replaceAll('{user_mention}', '<@' + member.id + '>')
+    .replaceAll('{username}', member.user.username)
+    .replaceAll('{user_tag}', member.user.tag || member.user.username)
+    .replaceAll('{user_id}', member.id).replaceAll('{server_name}', member.guild.name)
+    .replaceAll('{member_count}', String(member.guild.memberCount));
+}
+function greetingEmbed(cfg, member, type) {
+  const e = new EmbedBuilder().setColor(cfg.border ? cfg.accentColor : 0x2B2D31);
+  if (cfg.mode !== 'image') {
+    e.setTitle(greetingText(cfg.title, member).replace(/^#+\s*/, ''));
+    e.setDescription(greetingText(cfg.message, member));
+  }
+  if ((cfg.mode === 'image' || cfg.mode === 'both') && cfg.background) e.setImage(cfg.background);
+  if (cfg.mode === 'image' && !cfg.background) e.setDescription('Görsel arka plan ayarlanmamış.');
+  e.setFooter({ text: type === 'welcome' ? 'Aramıza hoş geldin!' : 'Görüşmek üzere!' });
+  return e;
+}
+function greetingLinks(cfg) {
+  if (!cfg.links || !cfg.links.length) return [];
+  return [new ActionRowBuilder().addComponents(...cfg.links.slice(0, 5).map(x =>
+    new ButtonBuilder().setLabel(x.label.slice(0, 80)).setStyle(ButtonStyle.Link).setURL(x.url)))];
+}
+async function sendGreeting(member, type, preview = false) {
+  const cfg = greetingConfig(member.guild.id, type);
+  if (!cfg.enabled && !preview) return null;
+  if (!cfg.channelId) return null;
+  const channel = await member.guild.channels.fetch(cfg.channelId).catch(() => null);
+  if (!channel || !channel.isTextBased()) return null;
+  const sent = await channel.send({
+    content: cfg.pingDelete ? '<@' + member.id + '>' : undefined,
+    embeds: [greetingEmbed(cfg, member, type)], components: greetingLinks(cfg),
+    allowedMentions: cfg.pingDelete ? { users: [member.id] } : { parse: [] }
+  });
+  if (cfg.pingDelete && !preview) setTimeout(() => sent.delete().catch(() => {}), 10000);
+  return sent;
+}
+function panelRows() {
+  const b = (id, label, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId('ws_btn:' + id).setLabel(label).setStyle(style);
+  return [
+    new ActionRowBuilder().addComponents(b('channel','📢 Kanalı Ayarla'),b('disable','🔄 Devre Dışı Bırak'),b('test','🧪 Hoş Geldin Testi',ButtonStyle.Success),b('view','👁️ Yapılandırmayı Gör')),
+    new ActionRowBuilder().addComponents(b('edit','✏️ Mesajı Düzenle'),b('background','🖼️ Arka Plan'),b('placeholders','📋 Yer Tutucular'),b('reset','🔄 Tümünü Sıfırla',ButtonStyle.Danger)),
+    new ActionRowBuilder().addComponents(b('add_link','➕ Bağlantı Ekle'),b('remove_link','➖ Bağlantı Kaldır'),b('view_links','🔗 Bağlantıları Gör'),b('accent','🎨 Vurgu Rengi')),
+    new ActionRowBuilder().addComponents(b('font','🎨 Yazı Rengi'),b('border','⬜ Kenarlık Ayarları'),b('animation','🎬 Animasyonu Aç/Kapat'),b('ping_delete','📌 Etiketle ve Sil'))
+  ];
+}
+function panelTarget(i) { return panelTargets.get(i.guildId + ':' + i.user.id) || 'welcome'; }
+function targetName(t) { return t === 'welcome' ? 'Hoş Geldin' : 'Görüşürüz'; }
+function panelEmbed(t) {
+  return new EmbedBuilder().setColor(0x5865F2).setTitle('ChilSoftware • Karşılama Ayarları')
+    .setDescription('**Düzenlenen bölüm:** ' + targetName(t) +
+      '\nAşağıdaki butonlarla ' + targetName(t).toLowerCase() + ' mesajını ayarlayabilirsin.' +
+      '\n\n**Temel Kurulum** • Kanal, etkinleştirme ve test' +
+      '\n**Özelleştirme** • Başlık, mesaj ve arka plan' +
+      '\n**Ekstralar** • Bağlantılar ve renkler' +
+      '\n**Gelişmiş Ayarlar** • Kenarlık, animasyon ve etiketleme');
+}
+function editGreetingModal(type, cfg) {
+  return new ModalBuilder().setCustomId('ws_edit_modal:' + type).setTitle(targetName(type) + ' Mesajını Düzenle')
+    .addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('title').setLabel('Başlık').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(200).setValue(cfg.title || '')),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('message').setLabel('Mesaj').setStyle(TextInputStyle.Paragraph).setRequired(true).setMaxLength(1800).setValue(cfg.message || ''))
+    );
+}
+
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages] });
 
 function duration(value) {
@@ -179,6 +261,7 @@ const commands = [
   new SlashCommandBuilder().setName('kutubotyaz').setDescription('Seçilen kanala kutulu mesaj gönder')
     .addChannelOption(o => o.setName('kanal').setDescription('Mesaj kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addStringOption(o => o.setName('mesaj').setDescription('Kutulu mesaj').setMaxLength(4000).setRequired(true)),
+  new SlashCommandBuilder().setName('karşılama-kurulum').setDescription('Hoş geldin ve görüşürüz sistemini ayarla').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   giveaway, reroll
 ].map(x => x.toJSON());
 
@@ -199,6 +282,9 @@ client.once('ready', async () => {
   }, 5000);
 });
 
+client.on('guildMemberAdd', member => sendGreeting(member, 'welcome').catch(console.error));
+client.on('guildMemberRemove', member => sendGreeting(member, 'goodbye').catch(console.error));
+
 client.on('messageCreate', m => {
   if (!m.guild || m.author.bot) return;
   stats[m.guild.id] ||= {};
@@ -213,6 +299,11 @@ client.on('messageCreate', m => {
 client.on('interactionCreate', async i => {
   try {
     if (i.isChatInputCommand()) {
+      if (i.commandName === 'karşılama-kurulum') {
+        panelTargets.set(i.guildId + ':' + i.user.id, 'welcome');
+        const menu = new StringSelectMenuBuilder().setCustomId('ws_target').setPlaceholder('Hangi mesajı ayarlayacaksın?').addOptions({label:'Hoş Geldin Mesajı',value:'welcome',emoji:'👋'},{label:'Görüşürüz Mesajı',value:'goodbye',emoji:'🚪'});
+        return i.reply({embeds:[panelEmbed('welcome')],components:[new ActionRowBuilder().addComponents(menu),...panelRows()],ephemeral:true});
+      }
       if (i.commandName === 'botyaz' || i.commandName === 'kutubotyaz') {
         const ch = i.options.getChannel('kanal', true);
         const msg = i.options.getString('mesaj', true);
@@ -320,6 +411,38 @@ client.on('interactionCreate', async i => {
         return refresh(g, i.guild);
       }
     }
+
+    if (i.isStringSelectMenu() && i.customId === 'ws_target') {
+      const t=i.values[0]; panelTargets.set(i.guildId+':'+i.user.id,t);
+      const menu=new StringSelectMenuBuilder().setCustomId('ws_target').setPlaceholder('Hangi mesajı ayarlayacaksın?').addOptions({label:'Hoş Geldin Mesajı',value:'welcome',emoji:'👋',default:t==='welcome'},{label:'Görüşürüz Mesajı',value:'goodbye',emoji:'🚪',default:t==='goodbye'});
+      return i.update({embeds:[panelEmbed(t)],components:[new ActionRowBuilder().addComponents(menu),...panelRows()]});
+    }
+    if (i.isButton() && i.customId.startsWith('ws_btn:')) {
+      const a=i.customId.slice(7), t=panelTarget(i), cfg=greetingConfig(i.guildId,t);
+      if(a==='channel'){const m=new ChannelSelectMenuBuilder().setCustomId('ws_channel:'+t).setPlaceholder('Mesajın gönderileceği kanalı seç').setChannelTypes(ChannelType.GuildText);return i.reply({content:targetName(t)+' mesajı için kanal seç:',components:[new ActionRowBuilder().addComponents(m)],ephemeral:true});}
+      if(a==='disable'){cfg.enabled=!cfg.enabled;saveGreetings();return i.reply({content:targetName(t)+' sistemi '+(cfg.enabled?'etkinleştirildi.':'devre dışı bırakıldı.'),ephemeral:true});}
+      if(a==='test'){if(!cfg.channelId)return i.reply({content:'Önce mesaj kanalını ayarla.',ephemeral:true});await i.deferReply({ephemeral:true});const sent=await sendGreeting(i.member,t,true);return i.editReply(sent?'Test mesajı gönderildi: '+sent.url:'Kanal bulunamadı veya bota mesaj gönderme izni verilmemiş.');}
+      if(a==='view'){const lines=['**Durum:** '+(cfg.enabled?'Açık':'Kapalı'),'**Kanal:** '+(cfg.channelId?'<#'+cfg.channelId+'>':'Ayarlanmadı'),'**Başlık:** '+cfg.title,'**Mesaj:** '+cfg.message,'**Görüntüleme:** '+({both:'İkisi de (Görsel + Metin)',image:'Yalnızca görsel',text:'Yalnızca metin'}[cfg.mode]||'İkisi de'),'**Arka plan:** '+(cfg.background||'Yok'),'**Bağlantı sayısı:** '+cfg.links.length,'**Etiketle ve sil:** '+(cfg.pingDelete?'Açık (10 saniye)':'Kapalı'),'**Kenarlık:** '+(cfg.border?'Açık':'Kapalı'),'**Animasyon tercihi:** '+(cfg.animation?'Açık':'Kapalı'),'**Vurgu rengi:** #'+Number(cfg.accentColor).toString(16).padStart(6,'0').toUpperCase(),'**Yazı rengi tercihi:** '+cfg.fontColor];return i.reply({content:lines.join('\n'),ephemeral:true});}
+      if(a==='edit')return i.showModal(editGreetingModal(t,cfg));
+      if(a==='background'){const m=new ModalBuilder().setCustomId('ws_bg_modal:'+t).setTitle('Arka Plan Ayarla').addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('url').setLabel('Görsel bağlantısı (boş bırakırsan kaldırılır)').setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(500).setValue(cfg.background||'')));return i.showModal(m);}
+      if(a==='placeholders')return i.reply({content:'**Kullanabileceğin yer tutucular:**\n{user_mention} – Üyeyi etiketler\n{username} – Kullanıcı adı\n{user_tag} – Kullanıcı etiketi\n{user_id} – Kullanıcı ID\n{server_name} – Sunucu adı\n{member_count} – Üye sayısı',ephemeral:true});
+      if(a==='reset'){welcomeSettings[i.guildId][t]=defaultGreeting();saveGreetings();return i.reply({content:targetName(t)+' ayarları varsayılana döndürüldü. Kanalı yeniden seçmelisin.',ephemeral:true});}
+      if(a==='add_link'){if(cfg.links.length>=5)return i.reply({content:'En fazla 5 bağlantı ekleyebilirsin.',ephemeral:true});const m=new ModalBuilder().setCustomId('ws_link_modal:'+t).setTitle('Bağlantı Ekle').addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('label').setLabel('Buton adı').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('url').setLabel('Bağlantı (https://...)').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(500)));return i.showModal(m);}
+      if(a==='remove_link'){if(!cfg.links.length)return i.reply({content:'Kaldırılacak bağlantı yok.',ephemeral:true});const m=new StringSelectMenuBuilder().setCustomId('ws_remove_link:'+t).setPlaceholder('Kaldırılacak bağlantıyı seç').addOptions(cfg.links.map((x,n)=>({label:x.label.slice(0,100),value:String(n)})));return i.reply({content:'Hangi bağlantıyı kaldırayım?',components:[new ActionRowBuilder().addComponents(m)],ephemeral:true});}
+      if(a==='view_links')return i.reply({content:cfg.links.length?cfg.links.map((x,n)=>(n+1)+'. **'+x.label+'** — '+x.url).join('\n'):'Henüz bağlantı eklenmemiş.',ephemeral:true});
+      if(a==='accent'||a==='font'){const ac=a==='accent',m=new ModalBuilder().setCustomId((ac?'ws_accent_modal:':'ws_font_modal:')+t).setTitle(ac?'Vurgu Rengi':'Yazı Rengi').addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('color').setLabel('HEX renk kodu (örn. #5865F2)').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7).setValue(ac?'#'+Number(cfg.accentColor).toString(16).padStart(6,'0'):cfg.fontColor)));return i.showModal(m);}
+      if(a==='border'){cfg.border=!cfg.border;saveGreetings();return i.reply({content:'Kenarlık '+(cfg.border?'açıldı.':'kapatıldı.'),ephemeral:true});}
+      if(a==='animation'){cfg.animation=!cfg.animation;saveGreetings();return i.reply({content:'Animasyon tercihi '+(cfg.animation?'açıldı.':'kapatıldı.')+'. Discord GIF animasyonunu kendi oynatıcısında yönetir.',ephemeral:true});}
+      if(a==='ping_delete'){cfg.pingDelete=!cfg.pingDelete;saveGreetings();return i.reply({content:'Etiketle ve sil '+(cfg.pingDelete?'açıldı. Mesaj 10 saniye sonra silinir.':'kapatıldı.'),ephemeral:true});}
+    }
+    if(i.isChannelSelectMenu()&&i.customId.startsWith('ws_channel:')){const t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t);cfg.channelId=i.values[0];saveGreetings();return i.update({content:targetName(t)+' mesaj kanalı <#'+cfg.channelId+'> olarak ayarlandı.',components:[]});}
+    if(i.isStringSelectMenu()&&i.customId.startsWith('ws_remove_link:')){const t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t),n=Number(i.values[0]);if(!Number.isInteger(n)||!cfg.links[n])return i.update({content:'Bağlantı bulunamadı.',components:[]});const x=cfg.links.splice(n,1)[0];saveGreetings();return i.update({content:'Bağlantı kaldırıldı: '+x.label,components:[]});}
+    if(i.isModalSubmit()&&i.customId.startsWith('ws_edit_modal:')){const t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t);cfg.title=i.fields.getTextInputValue('title');cfg.message=i.fields.getTextInputValue('message');saveGreetings();const m=new StringSelectMenuBuilder().setCustomId('ws_mode:'+t).setPlaceholder('Görüntüleme modunu seç').addOptions({label:'İkisi de (Görsel + Metin)',value:'both',emoji:'🖼️'},{label:'Yalnızca görsel',value:'image',emoji:'🌄'},{label:'Yalnızca metin',value:'text',emoji:'📝'});return i.reply({content:'Başlık ve mesaj kaydedildi. Görüntüleme modunu seç:',components:[new ActionRowBuilder().addComponents(m)],ephemeral:true});}
+    if(i.isStringSelectMenu()&&i.customId.startsWith('ws_mode:')){const t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t);cfg.mode=i.values[0];saveGreetings();return i.update({content:'Görüntüleme modu kaydedildi.',components:[]});}
+    if(i.isModalSubmit()&&i.customId.startsWith('ws_bg_modal:')){const t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t),url=i.fields.getTextInputValue('url').trim();if(url&&!/^https?:\/\/\S+$/i.test(url))return i.reply({content:'Görsel bağlantısı http:// veya https:// ile başlamalı.',ephemeral:true});cfg.background=url;saveGreetings();return i.reply({content:url?'Arka plan kaydedildi.':'Arka plan kaldırıldı.',ephemeral:true});}
+    if(i.isModalSubmit()&&i.customId.startsWith('ws_link_modal:')){const t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t),label=i.fields.getTextInputValue('label').trim(),url=i.fields.getTextInputValue('url').trim();if(!/^https?:\/\/\S+$/i.test(url))return i.reply({content:'Bağlantı http:// veya https:// ile başlamalı.',ephemeral:true});if(cfg.links.length>=5)return i.reply({content:'En fazla 5 bağlantı ekleyebilirsin.',ephemeral:true});cfg.links.push({label,url});saveGreetings();return i.reply({content:'Bağlantı eklendi: '+label,ephemeral:true});}
+    if(i.isModalSubmit()&&(i.customId.startsWith('ws_accent_modal:')||i.customId.startsWith('ws_font_modal:'))){const ac=i.customId.startsWith('ws_accent_modal:'),t=i.customId.split(':')[1],cfg=greetingConfig(i.guildId,t),raw=i.fields.getTextInputValue('color').trim();if(!/^#?[0-9a-f]{6}$/i.test(raw))return i.reply({content:'Geçerli bir HEX renk gir. Örnek: #5865F2',ephemeral:true});if(ac)cfg.accentColor=parseInt(raw.replace('#',''),16);else cfg.fontColor=raw.startsWith('#')?raw:'#'+raw;saveGreetings();return i.reply({content:(ac?'Vurgu rengi':'Yazı rengi tercihi')+' kaydedildi.',ephemeral:true);}
+
   } catch (e) {
     console.error(e);
     const msg = { content: 'İşlem sırasında hata oluştu. Bot izinlerini ve konsol kayıtlarını kontrol et.', ephemeral: true };
