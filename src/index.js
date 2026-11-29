@@ -431,7 +431,22 @@ client.on('interactionCreate', async i => {
       if(a==='add_link'){if(cfg.links.length>=5)return i.reply({content:'En fazla 5 bağlantı ekleyebilirsin.',ephemeral:true});const m=new ModalBuilder().setCustomId('ws_link_modal:'+t).setTitle('Bağlantı Ekle').addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('label').setLabel('Buton adı').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(80)),new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('url').setLabel('Bağlantı (https://...)').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(500)));return i.showModal(m);}
       if(a==='remove_link'){if(!cfg.links.length)return i.reply({content:'Kaldırılacak bağlantı yok.',ephemeral:true});const m=new StringSelectMenuBuilder().setCustomId('ws_remove_link:'+t).setPlaceholder('Kaldırılacak bağlantıyı seç').addOptions(cfg.links.map((x,n)=>({label:x.label.slice(0,100),value:String(n)})));return i.reply({content:'Hangi bağlantıyı kaldırayım?',components:[new ActionRowBuilder().addComponents(m)],ephemeral:true});}
       if(a==='view_links')return i.reply({content:cfg.links.length?cfg.links.map((x,n)=>(n+1)+'. **'+x.label+'** — '+x.url).join('\n'):'Henüz bağlantı eklenmemiş.',ephemeral:true});
-      if(a==='accent'||a==='font'){const ac=a==='accent',m=new ModalBuilder().setCustomId((ac?'ws_accent_modal:':'ws_font_modal:')+t).setTitle(ac?'Vurgu Rengi':'Yazı Rengi').addComponents(new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('color').setLabel('HEX renk kodu (örn. #5865F2)').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(7).setValue(ac?'#'+Number(cfg.accentColor).toString(16).padStart(6,'0'):cfg.fontColor)));return i.showModal(m);}
+    if (i.isModalSubmit() && (
+      i.customId.startsWith('ws_accent_modal:') ||
+      i.customId.startsWith('ws_font_modal:')
+    )) {
+      const ac = i.customId.startsWith('ws_accent_modal:');
+      const t = i.customId.split(':')[1];
+      const cfg = greetingConfig(i.guildId, t);
+      const raw = i.fields.getTextInputValue('color').trim();
+      if (!/^#?[0-9a-f]{6}$/i.test(raw)) {
+        return i.reply({ content: 'Geçerli bir HEX renk gir. Örnek: #5865F2', ephemeral: true });
+      }
+      if (ac) cfg.accentColor = parseInt(raw.replace('#', ''), 16);
+      else cfg.fontColor = raw.startsWith('#') ? raw : '#' + raw;
+      saveGreetings();
+      return i.reply({ content: (ac ? 'Vurgu rengi' : 'Yazı rengi tercihi') + ' kaydedildi.', ephemeral: true });
+    }
       if(a==='border'){cfg.border=!cfg.border;saveGreetings();return i.reply({content:'Kenarlık '+(cfg.border?'açıldı.':'kapatıldı.'),ephemeral:true});}
       if(a==='animation'){cfg.animation=!cfg.animation;saveGreetings();return i.reply({content:'Animasyon '+(cfg.animation?'etkinleştirildi.':'devre dışı bırakıldı.')+'. Devre dışıyken GIF/APNG arka planları gösterilmez.',ephemeral:true});}
       if(a==='ping_delete'){cfg.pingDelete=!cfg.pingDelete;saveGreetings();return i.reply({content:'Etiketle ve sil '+(cfg.pingDelete?'açıldı. Mesaj 10 saniye sonra silinir.':'kapatıldı.'),ephemeral:true});}
