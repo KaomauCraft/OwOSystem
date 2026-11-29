@@ -138,30 +138,30 @@ async function endGiveaway(g, guild) {
   }
 }
 function addCreateOptions(sub) {
-  sub.addStringOption(o => o.setName('duration').setDescription('Örn: 1 hour, 2 days veya Discord zaman damgası').setRequired(true));
-  sub.addIntegerOption(o => o.setName('winners').setDescription('Kazanan sayısı').setMinValue(1).setMaxValue(50).setRequired(true));
-  sub.addStringOption(o => o.setName('prize').setDescription('Ödül').setMaxLength(200).setRequired(true));
-  sub.addChannelOption(o => o.setName('channel').setDescription('Çekiliş kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true));
-  sub.addStringOption(o => o.setName('use-template').setDescription('Kayıtlı şablon adı'));
-  sub.addUserOption(o => o.setName('host').setDescription('Düzenleyen kişi'));
-  sub.addStringOption(o => o.setName('extra-entries').setDescription('Rol ekstra hakları: @rol 5, @rol 10'));
-  sub.addStringOption(o => o.setName('giveaway-create-message').setDescription('Oluşturulunca gönderilecek mesaj').setMaxLength(1500));
-  sub.addStringOption(o => o.setName('giveaway-winner-roles').setDescription('Kazananlara verilecek rol ID/etiketleri'));
-  sub.addStringOption(o => o.setName('claim-time').setDescription('Ödül talep süresi, örn: 1 hour'));
-  sub.addStringOption(o => o.setName('giveaway-winners-dm-message').setDescription('Kazananlara DM').setMaxLength(1500));
-  sub.addStringOption(o => o.setName('image').setDescription('Alt resim/GIF URL'));
-  sub.addStringOption(o => o.setName('thumbnail').setDescription('Küçük resim URL'));
-  sub.addStringOption(o => o.setName('required-roles').setDescription('Gerekli roller (ID/etiket)'));
-  sub.addIntegerOption(o => o.setName('required-server-boosts').setDescription('Aktif boost şartı: 0 veya 1').setMinValue(0).setMaxValue(1));
-  sub.addBooleanOption(o => o.setName('require-server-tag').setDescription('Sunucu etiketi şartı'));
-  sub.addIntegerOption(o => o.setName('required-level').setDescription('Gerekli seviye (50 mesaj = 1 seviye)').setMinValue(0));
-  sub.addIntegerOption(o => o.setName('required-daily-messages').setDescription('Günlük mesaj şartı').setMinValue(0));
-  sub.addIntegerOption(o => o.setName('required-weekly-messages').setDescription('Haftalık mesaj şartı').setMinValue(0));
-  sub.addIntegerOption(o => o.setName('required-monthly-messages').setDescription('Aylık mesaj şartı').setMinValue(0));
-  sub.addIntegerOption(o => o.setName('required-total-messages').setDescription('Toplam mesaj şartı').setMinValue(0));
-  sub.addStringOption(o => o.setName('requirement-bypass-roles').setDescription('Şartları atlayabilen roller'));
-  sub.addStringOption(o => o.setName('color').setDescription('Aktif renk HEX, örn #5865F2'));
-  sub.addStringOption(o => o.setName('end-color').setDescription('Bitiş rengi HEX, örn #2ECC71'));
+  sub.addStringOption(o => o.setName('süre').setDescription('Örn: 1 saat, 2 gün veya Discord zaman damgası').setRequired(true));
+  sub.addIntegerOption(o => o.setName('kazanan-sayısı').setDescription('Kazanan sayısı').setMinValue(1).setMaxValue(50).setRequired(true));
+  sub.addStringOption(o => o.setName('ödül').setDescription('Ödül').setMaxLength(200).setRequired(true));
+  sub.addChannelOption(o => o.setName('kanal').setDescription('Çekiliş kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true));
+  sub.addStringOption(o => o.setName('şablon').setDescription('Kayıtlı şablon adı'));
+  sub.addUserOption(o => o.setName('düzenleyen').setDescription('Düzenleyen kişi'));
+  sub.addStringOption(o => o.setName('ekstra-haklar').setDescription('Rol ekstra hakları: @rol 5, @rol 10'));
+  sub.addStringOption(o => o.setName('oluşturma-mesajı').setDescription('Oluşturulunca gönderilecek mesaj').setMaxLength(1500));
+  sub.addStringOption(o => o.setName('kazanan-rolleri').setDescription('Kazananlara verilecek rol ID/etiketleri'));
+  sub.addStringOption(o => o.setName('ödül-talep-süresi').setDescription('Ödülü talep etme süresi, örn: 1 saat'));
+  sub.addStringOption(o => o.setName('kazanan-dm-mesajı').setDescription('Kazananlara DM').setMaxLength(1500));
+  sub.addStringOption(o => o.setName('resim').setDescription('Alt resim/GIF URL'));
+  sub.addStringOption(o => o.setName('küçük-resim').setDescription('Küçük resim URL'));
+  sub.addStringOption(o => o.setName('gerekli-roller').setDescription('Gerekli roller (ID/etiket)'));
+  sub.addIntegerOption(o => o.setName('boost-şartı').setDescription('Aktif boost şartı: 0 veya 1').setMinValue(0).setMaxValue(1));
+  sub.addBooleanOption(o => o.setName('sunucu-etiketi-şartı').setDescription('Sunucu etiketi şartı'));
+  sub.addIntegerOption(o => o.setName('gerekli-seviye').setDescription('Gerekli seviye (50 mesaj = 1 seviye)').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('günlük-mesaj-şartı').setDescription('Günlük mesaj şartı').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('haftalık-mesaj-şartı').setDescription('Haftalık mesaj şartı').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('aylık-mesaj-şartı').setDescription('Aylık mesaj şartı').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('toplam-mesaj-şartı').setDescription('Toplam mesaj şartı').setMinValue(0));
+  sub.addStringOption(o => o.setName('şart-atlama-rolleri').setDescription('Şartları atlayabilen roller'));
+  sub.addStringOption(o => o.setName('renk').setDescription('Aktif renk HEX, örn #5865F2'));
+  sub.addStringOption(o => o.setName('bitiş-rengi').setDescription('Bitiş rengi HEX, örn #2ECC71'));
   return sub;
 }
 const giveaway = new SlashCommandBuilder().setName('çekiliş').setDescription('Çekiliş yönetimi')
@@ -240,37 +240,37 @@ client.on('interactionCreate', async i => {
           return i.editReply('Çekiliş bitirildi.');
         }
         if (sub === 'oluştur') {
-          const endsAt = duration(i.options.getString('duration'));
-          if (!endsAt) return i.reply({ content: 'Geçerli süre gir: 1 hour, 2 days veya gelecekteki Discord zaman damgası.', ephemeral: true });
+          const endsAt = duration(i.options.getString('süre'));
+          if (!endsAt) return i.reply({ content: 'Geçerli süre gir: 1 saat, 2 gün veya gelecekteki Discord zaman damgası.', ephemeral: true });
           const channel = i.options.getChannel('channel');
-          const image = i.options.getString('image');
-          const thumbnail = i.options.getString('thumbnail');
+          const image = i.options.getString('resim');
+          const thumbnail = i.options.getString('küçük-resim');
           if ([image, thumbnail].filter(Boolean).some(x => !/^https?:\/\/\S+$/i.test(x))) return i.reply({ content: 'Resim bağlantısı http:// veya https:// ile başlamalı.', ephemeral: true });
           const host = i.options.getUser('host') || i.user;
-          const claimRaw = i.options.getString('claim-time');
+          const claimRaw = i.options.getString('ödül-talep-süresi');
           const claimEnd = claimRaw ? duration(claimRaw) : null;
-          if (claimRaw && !claimEnd) return i.reply({ content: 'Claim süresi geçersiz.', ephemeral: true });
+          if (claimRaw && !claimEnd) return i.reply({ content: 'Ödül talep süresi geçersiz.', ephemeral: true });
           const g = {
             id: i.guildId + '-' + Date.now(), guildId: i.guildId, channelId: channel.id, messageId: null,
-            prize: i.options.getString('prize'), winnerCount: i.options.getInteger('winners'), hostId: host.id,
+            prize: i.options.getString('ödül'), winnerCount: i.options.getInteger('kazanan-sayısı'), hostId: host.id,
             endsAt, entries: [], winners: [], claimed: [], ended: false, claimMs: claimEnd ? claimEnd - Date.now() : 0,
-            extraEntries: extras(i.options.getString('extra-entries')),
-            createMessage: i.options.getString('giveaway-create-message') || '',
-            winnerRoles: ids(i.options.getString('giveaway-winner-roles')),
-            dmMessage: i.options.getString('giveaway-winners-dm-message') || '',
-            image, thumbnail, requiredRoles: ids(i.options.getString('required-roles')),
-            requiredBoosts: i.options.getInteger('required-server-boosts') || 0,
-            requireTag: i.options.getBoolean('require-server-tag') || false,
-            requiredLevel: i.options.getInteger('required-level') || 0,
-            requiredDaily: i.options.getInteger('required-daily-messages') || 0,
-            requiredWeekly: i.options.getInteger('required-weekly-messages') || 0,
-            requiredMonthly: i.options.getInteger('required-monthly-messages') || 0,
-            requiredTotal: i.options.getInteger('required-total-messages') || 0,
-            bypassRoles: ids(i.options.getString('requirement-bypass-roles')),
-            color: color(i.options.getString('color'), 0x5865F2),
-            endColor: color(i.options.getString('end-color'), 0x2ECC71)
+            extraEntries: extras(i.options.getString('ekstra-haklar')),
+            createMessage: i.options.getString('oluşturma-mesajı') || '',
+            winnerRoles: ids(i.options.getString('kazanan-rolleri')),
+            dmMessage: i.options.getString('kazanan-dm-mesajı') || '',
+            image, thumbnail, requiredRoles: ids(i.options.getString('gerekli-roller')),
+            requiredBoosts: i.options.getInteger('boost-şartı') || 0,
+            requireTag: i.options.getBoolean('sunucu-etiketi-şartı') || false,
+            requiredLevel: i.options.getInteger('gerekli-seviye') || 0,
+            requiredDaily: i.options.getInteger('günlük-mesaj-şartı') || 0,
+            requiredWeekly: i.options.getInteger('haftalık-mesaj-şartı') || 0,
+            requiredMonthly: i.options.getInteger('aylık-mesaj-şartı') || 0,
+            requiredTotal: i.options.getInteger('toplam-mesaj-şartı') || 0,
+            bypassRoles: ids(i.options.getString('şart-atlama-rolleri')),
+            color: color(i.options.getString('renk'), 0x5865F2),
+            endColor: color(i.options.getString('bitiş-rengi'), 0x2ECC71)
           };
-          const templateName = i.options.getString('use-template');
+          const templateName = i.options.getString('şablon');
           if (templateName) {
             const t = templates[templateName.toLowerCase()];
             if (!t) return i.reply({ content: 'Şablon bulunamadı. Önce /çekiliş şablon-kaydet kullan.', ephemeral: true });
