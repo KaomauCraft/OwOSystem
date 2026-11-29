@@ -144,24 +144,24 @@ function addCreateOptions(sub) {
   sub.addChannelOption(o => o.setName('kanal').setDescription('Çekiliş kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true));
   sub.addStringOption(o => o.setName('şablon').setDescription('Kayıtlı şablon adı'));
   sub.addUserOption(o => o.setName('düzenleyen').setDescription('Düzenleyen kişi'));
-  sub.addStringOption(o => o.setName('ekstra-haklar').setDescription('Rol ekstra hakları: @rol 5, @rol 10'));
+  sub.addStringOption(o => o.setName('ekstra-haklar').setDescription('Rol başına ekstra katılım hakkı: @rol 5, @rol 10'));
   sub.addStringOption(o => o.setName('oluşturma-mesajı').setDescription('Oluşturulunca gönderilecek mesaj').setMaxLength(1500));
-  sub.addStringOption(o => o.setName('kazanan-rolleri').setDescription('Kazananlara verilecek rol ID/etiketleri'));
+  sub.addStringOption(o => o.setName('kazanan-rolleri').setDescription('Kazananlara verilecek roller (ID veya etiket)'));
   sub.addStringOption(o => o.setName('ödül-talep-süresi').setDescription('Ödülü talep etme süresi, örn: 1 saat'));
   sub.addStringOption(o => o.setName('kazanan-dm-mesajı').setDescription('Kazananlara DM').setMaxLength(1500));
-  sub.addStringOption(o => o.setName('resim').setDescription('Alt resim/GIF URL'));
-  sub.addStringOption(o => o.setName('küçük-resim').setDescription('Küçük resim URL'));
-  sub.addStringOption(o => o.setName('gerekli-roller').setDescription('Gerekli roller (ID/etiket)'));
-  sub.addIntegerOption(o => o.setName('boost-şartı').setDescription('Aktif boost şartı: 0 veya 1').setMinValue(0).setMaxValue(1));
-  sub.addBooleanOption(o => o.setName('sunucu-etiketi-şartı').setDescription('Sunucu etiketi şartı'));
+  sub.addStringOption(o => o.setName('resim').setDescription('Alt resim veya GIF bağlantısı'));
+  sub.addStringOption(o => o.setName('küçük-resim').setDescription('Küçük resim bağlantısı'));
+  sub.addStringOption(o => o.setName('gerekli-roller').setDescription('Katılmak için gerekli roller (ID veya etiket)'));
+  sub.addIntegerOption(o => o.setName('boost-şartı').setDescription('Sunucuya takviye yapma şartı: 0 veya 1').setMinValue(0).setMaxValue(1));
+  sub.addBooleanOption(o => o.setName('sunucu-etiketi-şartı').setDescription('Sunucu etiketi taşıma şartı'));
   sub.addIntegerOption(o => o.setName('gerekli-seviye').setDescription('Gerekli seviye (50 mesaj = 1 seviye)').setMinValue(0));
   sub.addIntegerOption(o => o.setName('günlük-mesaj-şartı').setDescription('Günlük mesaj şartı').setMinValue(0));
   sub.addIntegerOption(o => o.setName('haftalık-mesaj-şartı').setDescription('Haftalık mesaj şartı').setMinValue(0));
   sub.addIntegerOption(o => o.setName('aylık-mesaj-şartı').setDescription('Aylık mesaj şartı').setMinValue(0));
   sub.addIntegerOption(o => o.setName('toplam-mesaj-şartı').setDescription('Toplam mesaj şartı').setMinValue(0));
-  sub.addStringOption(o => o.setName('şart-atlama-rolleri').setDescription('Şartları atlayabilen roller'));
-  sub.addStringOption(o => o.setName('renk').setDescription('Aktif renk HEX, örn #5865F2'));
-  sub.addStringOption(o => o.setName('bitiş-rengi').setDescription('Bitiş rengi HEX, örn #2ECC71'));
+  sub.addStringOption(o => o.setName('şart-atlama-rolleri').setDescription('Çekiliş şartlarından muaf tutulacak roller'));
+  sub.addStringOption(o => o.setName('renk').setDescription('Çekiliş devam ederken kullanılacak renk (HEX)'));
+  sub.addStringOption(o => o.setName('bitiş-rengi').setDescription('Çekiliş bitince kullanılacak renk (HEX)'));
   return sub;
 }
 const giveaway = new SlashCommandBuilder().setName('çekiliş').setDescription('Çekiliş yönetimi')
@@ -242,11 +242,11 @@ client.on('interactionCreate', async i => {
         if (sub === 'oluştur') {
           const endsAt = duration(i.options.getString('süre'));
           if (!endsAt) return i.reply({ content: 'Geçerli süre gir: 1 saat, 2 gün veya gelecekteki Discord zaman damgası.', ephemeral: true });
-          const channel = i.options.getChannel('channel');
+          const channel = i.options.getChannel('kanal');
           const image = i.options.getString('resim');
           const thumbnail = i.options.getString('küçük-resim');
           if ([image, thumbnail].filter(Boolean).some(x => !/^https?:\/\/\S+$/i.test(x))) return i.reply({ content: 'Resim bağlantısı http:// veya https:// ile başlamalı.', ephemeral: true });
-          const host = i.options.getUser('host') || i.user;
+          const host = i.options.getUser('düzenleyen') || i.user;
           const claimRaw = i.options.getString('ödül-talep-süresi');
           const claimEnd = claimRaw ? duration(claimRaw) : null;
           if (claimRaw && !claimEnd) return i.reply({ content: 'Ödül talep süresi geçersiz.', ephemeral: true });
