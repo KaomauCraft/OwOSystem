@@ -53,7 +53,7 @@ function greetingEmbed(cfg, member, type) {
   e.setFooter({ text: type === 'welcome' ? 'Aramıza hoş geldin!' : 'Görüşmek üzere!' });
   return e;
 }
-async function createWelcomeImage(member, type = 'welcome') {
+async function createWelcomeImage(member, type = 'welcome', currentMemberCount = member.guild.memberCount) {
   const canvas = createCanvas(1280, 720);
   const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, 1280, 720);
@@ -77,7 +77,7 @@ async function createWelcomeImage(member, type = 'welcome') {
   while (ctx.measureText(name).width > 750 && size > 42) { size -= 4; ctx.font = 'bold ' + size + 'px sans-serif'; }
   ctx.fillStyle = '#ffffff'; ctx.fillText(name, 465, 420);
   ctx.fillStyle = '#d7e2ea'; ctx.font = '34px sans-serif';
-  ctx.fillText(member.guild.name.slice(0, 28) + ' • Üye #' + member.guild.memberCount, 465, 505);
+  ctx.fillText(member.guild.name.slice(0, 28) + ' • Üye #' + currentMemberCount, 465, 505);
   return { attachment: await canvas.encode('png'), name: 'welcome.png' };
 }
 function greetingLinks(cfg) {
@@ -91,10 +91,15 @@ async function sendGreeting(member, type, preview = false) {
   if (!cfg.channelId) return null;
   const channel = await member.guild.channels.fetch(cfg.channelId).catch(() => null);
   if (!channel || !channel.isTextBased()) return null;
-  const embed = greetingEmbed(cfg, member, type);
+  // Discord.js üyeyi önbellekten çıkardıktan sonra guildMemberRemove olayını yayınlar;
+  // bu nedenle memberCount ayrılan üyeyi zaten hesaba katmaz.
+  const currentMemberCount = Math.max(0, member.guild.memberCount);
+  const embed = greetingEmbed(cfg, member, type).setDescription(
+    (greetingEmbed(cfg, member, type).data.description || '').replace(/\{member_count\}/g, String(currentMemberCount))
+  );
   const files = [];
   if (cfg.mode !== 'text' && !cfg.background) {
-    const image = await createWelcomeImage(member, type);
+    const image = await createWelcomeImage(member, type, currentMemberCount);
     files.push(image);
     embed.setImage('attachment://welcome.png');
   }
