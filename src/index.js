@@ -53,7 +53,7 @@ function greetingEmbed(cfg, member, type) {
   e.setFooter({ text: type === 'welcome' ? 'Aramıza hoş geldin!' : 'Görüşmek üzere!' });
   return e;
 }
-async function createWelcomeImage(member) {
+async function createWelcomeImage(member, type = 'welcome') {
   const canvas = createCanvas(1280, 720);
   const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, 1280, 720);
@@ -69,7 +69,7 @@ async function createWelcomeImage(member) {
   ctx.save(); ctx.beginPath(); ctx.arc(245, 360, 142, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
   ctx.drawImage(avatar, 103, 218, 284, 284); ctx.restore();
   ctx.beginPath(); ctx.arc(245, 360, 150, 0, Math.PI * 2); ctx.strokeStyle = '#13d8ef'; ctx.lineWidth = 8; ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.font = '48px sans-serif'; ctx.fillText('HOŞ GELDİN', 465, 270);
+  ctx.fillStyle = '#ffffff'; ctx.font = '48px sans-serif'; ctx.fillText(type === 'goodbye' ? 'GÖRÜŞÜRÜZ' : 'HOŞ GELDİN', 465, 270);
   ctx.fillStyle = '#13d8ef'; ctx.fillRect(465, 292, 225, 7);
   let name = member.user.globalName || member.user.username;
   if (name.length > 18) name = name.slice(0, 17) + '…';
@@ -93,8 +93,8 @@ async function sendGreeting(member, type, preview = false) {
   if (!channel || !channel.isTextBased()) return null;
   const embed = greetingEmbed(cfg, member, type);
   const files = [];
-  if (type === 'welcome' && cfg.mode !== 'text' && !cfg.background) {
-    const image = await createWelcomeImage(member);
+  if (cfg.mode !== 'text' && !cfg.background) {
+    const image = await createWelcomeImage(member, type);
     files.push(image);
     embed.setImage('attachment://welcome.png');
   }
