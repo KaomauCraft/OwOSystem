@@ -383,7 +383,7 @@ client.on('interactionCreate', async i => {
         return i.reply({ content: 'Kazananlar yeniden çekildi.', ephemeral: true });
       }
     }
-    if (i.isButton()) {
+    if (i.isButton() && i.customId.startsWith('gw_')) {
       const parts = i.customId.split(':');
       const action = parts[0], g = giveaways[parts[1]];
       if (!g) return i.reply({ content: 'Çekiliş bulunamadı.', ephemeral: true });
