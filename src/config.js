@@ -1,54 +1,39 @@
 module.exports = {
-  botName: 'OwO Teslimat Merkezi (OTM)',
+  botName: 'ChilSoftware',
   guildId: '1574826827669831751',
 
   channels: {
-    contact: '1575231644296548453',
-    rules: '1575231723526955069',
-    announcements: '1575231764379607171',
-    events: '1575231919228981411',
-    deliveryProof: '1574899832815100005',
-    support: '1574828293612642425',
-
-    chat: '1575232302261473341',
-    botCommands: '1575232330866495528',
-    gallery: '1575232364626321438',
-    suggestions: '1575232393705431090',
-    marketplace: '1575232459862442076',
-    owoCommands: '1575235309439033544',
-
-    delivery: '1574826828613292094',
-    serviceInfo: '1575238566177546330',
-    cardless: '1575238607399157872',
-
-    youtubePremium: '1575238648440291389',
-    spotifyPremium: '1575238716509651075',
-    disneyPlus: '1575238750584315985',
-    netflix: '1575238811468824697',
-
-    discordOwo: '1575238859946467379',
-    offlineMembers: '1575238893165486310',
-    onlineMembers: '1575238927596654592',
-    owoLevelAccounts: '1575238948639211520',
-    serverBoost: '1575238987948490872',
-
-    steamRandomKey: '1575239060585189509',
-
-    deliveryWaitingChannel: '1574898522975633528',
-    logs: '1574898593716904006'
+    contact: '1576288954984960080', // 👋 · gelen-giden
+    rules: '1576288954984960083', // 📜 · kurallar
+    announcements: '1576288954984960084', // 📢 · duyurular
+    boosts: '1576288954984960085', // 🚀 · boostlar
+    events: '1576288954984960086', // 🥳 · event
+    security: '1576288954984960087', // 🛡️ · güven
+    support: '1576288954984960089', // 💻 · destek
+    dealer: '1576301011943948399', // 💻 · bayi
+    giveaway: '1576288955186553074', // 🥳 · çekiliş
+    chat: '1576288955186553077', // 💬 · sohbet
+    botCommands: '1576288955186553078', // 👮 · bot-komut
+    gallery: '1576288955186553079', // 🖼️ · galeri
+    suggestions: '1576288955186553080', // ⭐ · öneri-şikayet
+    marketplace: '1576288955186553081', // 💼 · al-sat
+    owoCommands: '1576288955186553082', // 💰 · owo
+    delivery: '1576288955496796312', // 📦 · sipariş-ver
+    serviceInfo: '1576288955496796313', // ❓ · bilgilendirme
+    cardless: '1576288955496796314', // 💳 · kartsız-işlem
+    owoHuntBot: '1576298601439826141', // 🔲-owo-hunt-bot
+    dealerApplication: '1576301514274640002', // Bayi Başvuru
+    supports: '1576288955748450470', // DESTEKLER
+    deliveryChannel: '1576288955748450471' // Teslimat
   },
 
   categories: {
-    serverInfo: '1575231582166450347',
-    community: '1575232240500084799',
-    orderDelivery: '1575232871919132804',
-    serviceInfo: '1575238324375916689',
-    premium: '1575238352695984138',
-    discordServices: '1575238384543076382',
-    steamServices: '1575238407414743151',
-
-    support: '1574829399587688498',
-    deliveryWaiting: '1574832490831548496'
+    serverInfo: '1576288954984960081', // 📌 SUNUCU BİLGİLERİ
+    giveaway: '1576288955186553073', // 🎉 ÇEKİLİŞ
+    community: '1576288955186553076', // 💬 TOPLULUK
+    orderDelivery: '1576288955496796311', // 🛒 SİPARİŞ & TESLİMAT
+    serviceInfo: '1576298240629018684', // ❓ HİZMET BİLGİLENDİRME
+    software: '1576288955496796315' // Yazılımlar 💻
   },
 
   roles: {
