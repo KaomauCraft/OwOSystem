@@ -323,7 +323,23 @@ client.once('ready', async () => {
   }, 5000);
 });
 
-client.on('guildMemberAdd', member => sendGreeting(member, 'welcome').catch(console.error));
+client.on('guildMemberAdd', async member => {
+  try {
+    const roleId = member.user.bot
+      ? '1576298683807310025'
+      : '1576288954402078814';
+    const role = await member.guild.roles.fetch(roleId).catch(() => null);
+    if (!role) {
+      console.error(`ChilSoftware: ${member.user.bot ? 'Bot' : 'Üye'} rolü bulunamadı (${roleId}).`);
+    } else {
+      await member.roles.add(role, 'Sunucuya katılan kullanıcı türüne göre otomatik rol');
+    }
+  } catch (error) {
+    console.error('Otomatik üye rolü verilemedi:', error);
+  }
+
+  sendGreeting(member, 'welcome').catch(console.error);
+});
 client.on('guildMemberRemove', member => sendGreeting(member, 'goodbye').catch(console.error));
 
 client.on('messageCreate', m => {
