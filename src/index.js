@@ -1,6 +1,7 @@
 require('dotenv').config();
 const fs = require('node:fs');
 const path = require('node:path');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const {
   Client, GatewayIntentBits, SlashCommandBuilder, ChannelType, EmbedBuilder,
   REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits,
@@ -52,6 +53,33 @@ function greetingEmbed(cfg, member, type) {
   e.setFooter({ text: type === 'welcome' ? 'Aramıza hoş geldin!' : 'Görüşmek üzere!' });
   return e;
 }
+async function createWelcomeImage(member) {
+  const canvas = createCanvas(1280, 720);
+  const ctx = canvas.getContext('2d');
+  const bg = ctx.createLinearGradient(0, 0, 1280, 720);
+  bg.addColorStop(0, '#202832'); bg.addColorStop(1, '#05080d');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 1280, 720);
+  for (let i = 0; i < 24; i++) {
+    const x = (i * 197) % 1380 - 50, y = (i * 113) % 800 - 40;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 170, y + 20); ctx.lineTo(x + 80, y + 150); ctx.closePath();
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,190,255,0.035)'; ctx.fill();
+  }
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 1264, 704);
+  const avatar = await loadImage(member.user.displayAvatarURL({ extension: 'png', size: 256 }));
+  ctx.save(); ctx.beginPath(); ctx.arc(245, 360, 142, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+  ctx.drawImage(avatar, 103, 218, 284, 284); ctx.restore();
+  ctx.beginPath(); ctx.arc(245, 360, 150, 0, Math.PI * 2); ctx.strokeStyle = '#13d8ef'; ctx.lineWidth = 8; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.font = '48px sans-serif'; ctx.fillText('HOŞ GELDİN', 465, 270);
+  ctx.fillStyle = '#13d8ef'; ctx.fillRect(465, 292, 225, 7);
+  let name = member.user.globalName || member.user.username;
+  if (name.length > 18) name = name.slice(0, 17) + '…';
+  let size = 88; ctx.font = 'bold ' + size + 'px sans-serif';
+  while (ctx.measureText(name).width > 750 && size > 42) { size -= 4; ctx.font = 'bold ' + size + 'px sans-serif'; }
+  ctx.fillStyle = '#ffffff'; ctx.fillText(name, 465, 420);
+  ctx.fillStyle = '#d7e2ea'; ctx.font = '34px sans-serif';
+  ctx.fillText(member.guild.name.slice(0, 28) + ' • Üye #' + member.guild.memberCount, 465, 505);
+  return { attachment: await canvas.encode('png'), name: 'welcome.png' };
+}
 function greetingLinks(cfg) {
   if (!cfg.links || !cfg.links.length) return [];
   return [new ActionRowBuilder().addComponents(...cfg.links.slice(0, 5).map(x =>
@@ -63,9 +91,16 @@ async function sendGreeting(member, type, preview = false) {
   if (!cfg.channelId) return null;
   const channel = await member.guild.channels.fetch(cfg.channelId).catch(() => null);
   if (!channel || !channel.isTextBased()) return null;
+  const embed = greetingEmbed(cfg, member, type);
+  const files = [];
+  if (type === 'welcome' && cfg.mode !== 'text' && !cfg.background) {
+    const image = await createWelcomeImage(member);
+    files.push(image);
+    embed.setImage('attachment://welcome.png');
+  }
   const sent = await channel.send({
     content: cfg.pingDelete ? '<@' + member.id + '>' : undefined,
-    embeds: [greetingEmbed(cfg, member, type)], components: greetingLinks(cfg),
+    embeds: [embed], files, components: greetingLinks(cfg),
     allowedMentions: cfg.pingDelete ? { users: [member.id] } : { parse: [] }
   });
   if (cfg.pingDelete && !preview) setTimeout(() => sent.delete().catch(() => {}), 10000);
