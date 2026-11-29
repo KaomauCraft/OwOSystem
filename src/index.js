@@ -1,96 +1,319 @@
-// ChilSoftware botu - /botyaz ve /kutubotyaz komutlari
 require('dotenv').config();
-
+const fs = require('node:fs');
+const path = require('node:path');
 const {
-  Client,
-  GatewayIntentBits,
-  SlashCommandBuilder,
-  ChannelType,
-  EmbedBuilder,
-  REST,
-  Routes
+  Client, GatewayIntentBits, SlashCommandBuilder, ChannelType, EmbedBuilder,
+  REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits
 } = require('discord.js');
 
-const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
-});
+const DATA = path.join(__dirname, '..', 'data');
+if (!fs.existsSync(DATA)) fs.mkdirSync(DATA, { recursive: true });
+const GIVEAWAYS = path.join(DATA, 'giveaways.json');
+const STATS = path.join(DATA, 'message-stats.json');
+const TEMPLATES = path.join(DATA, 'giveaway-templates.json');
+function read(file, fallback) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } }
+function save(file, value) { fs.writeFileSync(file, JSON.stringify(value, null, 2)); }
+const giveaways = read(GIVEAWAYS, {});
+const stats = read(STATS, {});
+const templates = read(TEMPLATES, {});
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages] });
 
+function duration(value) {
+  const s = String(value || '').trim();
+  const stamp = s.match(/^<t:(\d{9,12})(?::[tTdDfFR])?>$/) || s.match(/^(\d{9,12})$/);
+  if (stamp) return Number(stamp[1]) * 1000 > Date.now() ? Number(stamp[1]) * 1000 : null;
+  const re = /(\d+)\s*(seconds?|secs?|saniye|s|minutes?|mins?|dakika|m|hours?|hrs?|saat|h|days?|gün|d|weeks?|hafta|w)/gi;
+  let m, total = 0;
+  while ((m = re.exec(s))) {
+    const u = m[2].toLowerCase();
+    total += Number(m[1]) * (/(week|hafta|w)/.test(u) ? 604800000 : /(day|gün|d)/.test(u) ? 86400000 : /(hour|hr|saat|h)/.test(u) ? 3600000 : /(minute|min|dakika|m)/.test(u) ? 60000 : 1000);
+  }
+  return total > 0 && total <= 31536000000 ? Date.now() + total : null;
+}
+function ids(s) { return (s || '').match(/\d{17,20}/g) || []; }
+function extras(s) {
+  const out = {};
+  for (const p of (s || '').split(',')) {
+    const m = p.trim().match(/<@&(\d{17,20})>\s+(\d+)/);
+    if (m) out[m[1]] = Math.min(100, Number(m[2]));
+  }
+  return out;
+}
+function color(s, fallback) {
+  const v = (s || '').replace('#', '');
+  return /^[0-9a-f]{6}$/i.test(v) ? parseInt(v, 16) : fallback;
+}
+function embed(g) {
+  const e = new EmbedBuilder().setColor(g.ended ? g.endColor : g.color)
+    .setTitle(g.ended ? '🎉 Çekiliş sona erdi!' : '🎉 ÇEKİLİŞ!')
+    .setDescription('**Ödül:** ' + g.prize +
+      '\n**Düzenleyen:** <@' + g.hostId + '>' +
+      '\n**Kazanan sayısı:** ' + g.winnerCount +
+      '\n**Katılımcı:** ' + g.entries.length +
+      '\n' + (g.ended ? '**Durum:** Tamamlandı' : '**Bitiş:** <t:' + Math.floor(g.endsAt / 1000) + ':R>'));
+  if (g.image) e.setImage(g.image);
+  if (g.thumbnail) e.setThumbnail(g.thumbnail);
+  return e;
+}
+function buttons(g) {
+  return [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('gw_join:' + g.id).setLabel('🎉 Katıl').setStyle(ButtonStyle.Success).setDisabled(g.ended),
+    new ButtonBuilder().setCustomId('gw_leave:' + g.id).setLabel('Çekilişten ayrıl').setStyle(ButtonStyle.Secondary).setDisabled(g.ended),
+    new ButtonBuilder().setCustomId('gw_list:' + g.id).setLabel('Katılımcıları gör').setStyle(ButtonStyle.Primary)
+  )];
+}
+function userStats(guildId, userId) { return stats[guildId]?.[userId] || { total: 0, messages: [] }; }
+function countSince(s, ms) { return (s.messages || []).filter(t => t >= Date.now() - ms).length; }
+async function eligible(i, g) {
+  const m = await i.guild.members.fetch(i.user.id);
+  if (g.bypassRoles.some(r => m.roles.cache.has(r))) return true;
+  if (g.requiredRoles.some(r => !m.roles.cache.has(r))) return false;
+  if (g.requiredBoosts && !m.premiumSince) return false;
+  const pg = m.user.primaryGuild || m.user.clan;
+  if (g.requireTag && !(pg && pg.identityGuildId === i.guildId)) return false;
+  const s = userStats(i.guildId, i.user.id);
+  return s.total >= g.requiredTotal && countSince(s, 86400000) >= g.requiredDaily &&
+    countSince(s, 604800000) >= g.requiredWeekly && countSince(s, 2592000000) >= g.requiredMonthly &&
+    Math.floor(s.total / 50) >= g.requiredLevel;
+}
+function choose(g, guild, excluded) {
+  const weighted = [];
+  for (const uid of g.entries) {
+    if (excluded.includes(uid)) continue;
+    let weight = 1;
+    const m = guild.members.cache.get(uid);
+    if (m) for (const rid of Object.keys(g.extraEntries)) if (m.roles.cache.has(rid)) weight += g.extraEntries[rid];
+    for (let n = 0; n < weight; n++) weighted.push(uid);
+  }
+  const winners = [];
+  while (weighted.length && winners.length < g.winnerCount) {
+    const uid = weighted[Math.floor(Math.random() * weighted.length)];
+    winners.push(uid);
+    for (let x = weighted.length - 1; x >= 0; x--) if (weighted[x] === uid) weighted.splice(x, 1);
+  }
+  return winners;
+}
+async function refresh(g, guild) {
+  const ch = await guild.channels.fetch(g.channelId).catch(() => null);
+  const msg = ch && await ch.messages.fetch(g.messageId).catch(() => null);
+  if (msg) await msg.edit({ embeds: [embed(g)], components: buttons(g) });
+}
+async function endGiveaway(g, guild) {
+  if (g.ended) return;
+  g.ended = true;
+  g.winners = choose(g, guild, []);
+  g.claimed = [];
+  save(GIVEAWAYS, giveaways);
+  await refresh(g, guild);
+  const ch = await guild.channels.fetch(g.channelId).catch(() => null);
+  if (ch) await ch.send({
+    content: g.winners.length ? '🎉 Kazananlar: ' + g.winners.map(x => '<@' + x + '>').join(', ') + '\nÖdül: ' + g.prize : 'Katılımcı olmadığı için kazanan seçilemedi.',
+    allowedMentions: { users: g.winners }
+  });
+  for (const uid of g.winners) {
+    const member = await guild.members.fetch(uid).catch(() => null);
+    if (!member) continue;
+    for (const rid of g.winnerRoles) {
+      const role = guild.roles.cache.get(rid);
+      if (role && guild.members.me.permissions.has(PermissionFlagsBits.ManageRoles) && role.position < guild.members.me.roles.highest.position) await member.roles.add(role).catch(() => {});
+    }
+    if (g.dmMessage) await member.send(g.dmMessage.replaceAll('{prize}', g.prize)).catch(() => {});
+  }
+  if (g.claimMs && g.winners.length) {
+    setTimeout(async () => {
+      const unclaimed = g.winners.filter(x => !g.claimed.includes(x));
+      if (!unclaimed.length) return;
+      g.winners = choose(g, guild, g.claimed);
+      g.claimed = [];
+      save(GIVEAWAYS, giveaways);
+      await refresh(g, guild);
+      if (ch) await ch.send({ content: '⏰ Süresinde talep edilmeyen ödül için yeni kazanan: ' + (g.winners.map(x => '<@' + x + '>').join(', ') || 'Kazanan bulunamadı.'), allowedMentions: { users: g.winners } });
+    }, g.claimMs);
+  }
+}
+function addCreateOptions(sub) {
+  sub.addStringOption(o => o.setName('duration').setDescription('Örn: 1 hour, 2 days veya Discord zaman damgası').setRequired(true));
+  sub.addIntegerOption(o => o.setName('winners').setDescription('Kazanan sayısı').setMinValue(1).setMaxValue(50).setRequired(true));
+  sub.addStringOption(o => o.setName('prize').setDescription('Ödül').setMaxLength(200).setRequired(true));
+  sub.addStringOption(o => o.setName('use-template').setDescription('Kayıtlı şablon adı'));
+  sub.addChannelOption(o => o.setName('channel').setDescription('Çekiliş kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true));
+  sub.addUserOption(o => o.setName('host').setDescription('Düzenleyen kişi'));
+  sub.addStringOption(o => o.setName('extra-entries').setDescription('Rol ekstra hakları: @rol 5, @rol 10'));
+  sub.addStringOption(o => o.setName('giveaway-create-message').setDescription('Oluşturulunca gönderilecek mesaj').setMaxLength(1500));
+  sub.addStringOption(o => o.setName('giveaway-winner-roles').setDescription('Kazananlara verilecek rol ID/etiketleri'));
+  sub.addStringOption(o => o.setName('claim-time').setDescription('Ödül talep süresi, örn: 1 hour'));
+  sub.addStringOption(o => o.setName('giveaway-winners-dm-message').setDescription('Kazananlara DM').setMaxLength(1500));
+  sub.addStringOption(o => o.setName('image').setDescription('Alt resim/GIF URL'));
+  sub.addStringOption(o => o.setName('thumbnail').setDescription('Küçük resim URL'));
+  sub.addStringOption(o => o.setName('required-roles').setDescription('Gerekli roller (ID/etiket)'));
+  sub.addIntegerOption(o => o.setName('required-server-boosts').setDescription('Aktif boost şartı: 0 veya 1').setMinValue(0).setMaxValue(1));
+  sub.addBooleanOption(o => o.setName('require-server-tag').setDescription('Sunucu etiketi şartı'));
+  sub.addIntegerOption(o => o.setName('required-level').setDescription('Gerekli seviye (50 mesaj = 1 seviye)').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('required-daily-messages').setDescription('Günlük mesaj şartı').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('required-weekly-messages').setDescription('Haftalık mesaj şartı').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('required-monthly-messages').setDescription('Aylık mesaj şartı').setMinValue(0));
+  sub.addIntegerOption(o => o.setName('required-total-messages').setDescription('Toplam mesaj şartı').setMinValue(0));
+  sub.addStringOption(o => o.setName('requirement-bypass-roles').setDescription('Şartları atlayabilen roller'));
+  sub.addStringOption(o => o.setName('color').setDescription('Aktif renk HEX, örn #5865F2'));
+  sub.addStringOption(o => o.setName('end-color').setDescription('Bitiş rengi HEX, örn #2ECC71'));
+  return sub;
+}
+const giveaway = new SlashCommandBuilder().setName('çekiliş').setDescription('Çekiliş yönetimi')
+  .addSubcommand(s => addCreateOptions(s.setName('oluştur').setDescription('Yeni çekiliş oluştur')))
+  .addSubcommand(s => s.setName('bitir').setDescription('Çekilişi hemen bitir').addStringOption(o => o.setName('mesaj-id').setDescription('Çekiliş mesaj ID').setRequired(true)))
+  .addSubcommand(s => s.setName('şablon-kaydet').setDescription('Mevcut çekiliş ayarlarını şablon olarak kaydet')
+    .addStringOption(o => o.setName('isim').setDescription('Şablon adı').setRequired(true))
+    .addStringOption(o => o.setName('mesaj-id').setDescription('Çekiliş mesaj ID').setRequired(true)));
+const reroll = new SlashCommandBuilder().setName('çekilişi').setDescription('Çekiliş sonuçlarını yönet')
+  .addSubcommand(s => s.setName('yeniden-çek').setDescription('Kazananları yeniden belirle').addStringOption(o => o.setName('mesaj-id').setDescription('Çekiliş mesaj ID').setRequired(true)));
 const commands = [
-  new SlashCommandBuilder()
-    .setName('botyaz')
-    .setDescription('Botun secilen kanala normal mesaj gondermesini saglar.')
-    .addChannelOption(option =>
-      option.setName('kanal')
-        .setDescription('Mesajin gonderilecegi kanal')
-        .addChannelTypes(ChannelType.GuildText)
-        .setRequired(true))
-    .addStringOption(option =>
-      option.setName('mesaj')
-        .setDescription('Gonderilecek mesaj')
-        .setMaxLength(2000)
-        .setRequired(true)),
-  new SlashCommandBuilder()
-    .setName('kutubotyaz')
-    .setDescription('Botun secilen kanala kutulu (Embed) mesaj gondermesini saglar.')
-    .addChannelOption(option =>
-      option.setName('kanal')
-        .setDescription('Kutulu mesajin gonderilecegi kanal')
-        .addChannelTypes(ChannelType.GuildText)
-        .setRequired(true))
-    .addStringOption(option =>
-      option.setName('mesaj')
-        .setDescription('Kutunun icinde yazacak mesaj')
-        .setMaxLength(4000)
-        .setRequired(true))
-].map(command => command.toJSON());
+  new SlashCommandBuilder().setName('botyaz').setDescription('Seçilen kanala normal mesaj gönder')
+    .addChannelOption(o => o.setName('kanal').setDescription('Mesaj kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true))
+    .addStringOption(o => o.setName('mesaj').setDescription('Mesaj').setMaxLength(2000).setRequired(true)),
+  new SlashCommandBuilder().setName('kutubotyaz').setDescription('Seçilen kanala kutulu mesaj gönder')
+    .addChannelOption(o => o.setName('kanal').setDescription('Mesaj kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true))
+    .addStringOption(o => o.setName('mesaj').setDescription('Kutulu mesaj').setMaxLength(4000).setRequired(true)),
+  giveaway, reroll
+].map(x => x.toJSON());
 
 client.once('ready', async () => {
-  console.log(`ChilSoftware hazir: ${client.user.tag}`);
-
+  console.log('ChilSoftware hazır: ' + client.user.tag);
   try {
     const rest = new REST({ version: '10' }).setToken(process.env.DISCORD_TOKEN);
     await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
-    console.log('Slash komutlari kaydedildi.');
-  } catch (error) {
-    console.error('Slash komutlari kaydedilemedi:', error);
-  }
+    console.log('Slash komutları kaydedildi.');
+  } catch (e) { console.error('Komut kaydı hatası:', e); }
+  setInterval(async () => {
+    for (const g of Object.values(giveaways)) {
+      if (!g.ended && g.endsAt <= Date.now()) {
+        const guild = client.guilds.cache.get(g.guildId);
+        if (guild) await endGiveaway(g, guild).catch(console.error);
+      }
+    }
+  }, 5000);
 });
 
-client.on('interactionCreate', async interaction => {
-  if (!interaction.isChatInputCommand()) return;
-  if (!['botyaz', 'kutubotyaz'].includes(interaction.commandName)) return;
+client.on('messageCreate', m => {
+  if (!m.guild || m.author.bot) return;
+  stats[m.guild.id] ||= {};
+  stats[m.guild.id][m.author.id] ||= { total: 0, messages: [] };
+  const s = stats[m.guild.id][m.author.id];
+  s.total++;
+  s.messages.push(Date.now());
+  s.messages = s.messages.filter(t => t >= Date.now() - 31 * 86400000);
+  save(STATS, stats);
+});
 
-  const channel = interaction.options.getChannel('kanal', true);
-  const message = interaction.options.getString('mesaj', true);
-
+client.on('interactionCreate', async i => {
   try {
-    if (interaction.commandName === 'botyaz') {
-      await channel.send({
-        content: message,
-        allowedMentions: { parse: [] }
-      });
-    } else {
-      const embed = new EmbedBuilder().setDescription(message);
-      await channel.send({
-        embeds: [embed],
-        allowedMentions: { parse: [] }
-      });
+    if (i.isChatInputCommand()) {
+      if (i.commandName === 'botyaz' || i.commandName === 'kutubotyaz') {
+        const ch = i.options.getChannel('kanal', true);
+        const msg = i.options.getString('mesaj', true);
+        if (i.commandName === 'botyaz') await ch.send({ content: msg, allowedMentions: { parse: [] } });
+        else await ch.send({ embeds: [new EmbedBuilder().setDescription(msg)], allowedMentions: { parse: [] } });
+        return i.reply({ content: 'Mesaj gönderildi.', ephemeral: true });
+      }
+      if (i.commandName === 'çekiliş') {
+        const sub = i.options.getSubcommand();
+        if (sub === 'şablon-kaydet') {
+          const g = Object.values(giveaways).find(x => x.messageId === i.options.getString('mesaj-id') && x.guildId === i.guildId);
+          if (!g) return i.reply({ content: 'Çekiliş bulunamadı.', ephemeral: true });
+          const name = i.options.getString('isim').toLowerCase();
+          const copy = { ...g };
+          delete copy.id; delete copy.guildId; delete copy.channelId; delete copy.messageId; delete copy.entries; delete copy.winners; delete copy.claimed; delete copy.ended; delete copy.endsAt; delete copy.hostId;
+          templates[name] = copy; save(TEMPLATES, templates);
+          return i.reply({ content: 'Şablon kaydedildi: ' + name, ephemeral: true });
+        }
+        if (sub === 'bitir') {
+          const g = Object.values(giveaways).find(x => x.messageId === i.options.getString('mesaj-id') && x.guildId === i.guildId);
+          if (!g) return i.reply({ content: 'Çekiliş bulunamadı.', ephemeral: true });
+          if (g.ended) return i.reply({ content: 'Bu çekiliş zaten bitmiş.', ephemeral: true });
+          await i.deferReply({ ephemeral: true });
+          await endGiveaway(g, i.guild);
+          return i.editReply('Çekiliş bitirildi.');
+        }
+        if (sub === 'oluştur') {
+          const endsAt = duration(i.options.getString('duration'));
+          if (!endsAt) return i.reply({ content: 'Geçerli süre gir: 1 hour, 2 days veya gelecekteki Discord zaman damgası.', ephemeral: true });
+          const channel = i.options.getChannel('channel');
+          const image = i.options.getString('image');
+          const thumbnail = i.options.getString('thumbnail');
+          if ([image, thumbnail].filter(Boolean).some(x => !/^https?:\/\/\S+$/i.test(x))) return i.reply({ content: 'Resim bağlantısı http:// veya https:// ile başlamalı.', ephemeral: true });
+          const host = i.options.getUser('host') || i.user;
+          const claimRaw = i.options.getString('claim-time');
+          const claimEnd = claimRaw ? duration(claimRaw) : null;
+          if (claimRaw && !claimEnd) return i.reply({ content: 'Claim süresi geçersiz.', ephemeral: true });
+          const g = {
+            id: i.guildId + '-' + Date.now(), guildId: i.guildId, channelId: channel.id, messageId: null,
+            prize: i.options.getString('prize'), winnerCount: i.options.getInteger('winners'), hostId: host.id,
+            endsAt, entries: [], winners: [], claimed: [], ended: false, claimMs: claimEnd ? claimEnd - Date.now() : 0,
+            extraEntries: extras(i.options.getString('extra-entries')),
+            createMessage: i.options.getString('giveaway-create-message') || '',
+            winnerRoles: ids(i.options.getString('giveaway-winner-roles')),
+            dmMessage: i.options.getString('giveaway-winners-dm-message') || '',
+            image, thumbnail, requiredRoles: ids(i.options.getString('required-roles')),
+            requiredBoosts: i.options.getInteger('required-server-boosts') || 0,
+            requireTag: i.options.getBoolean('require-server-tag') || false,
+            requiredLevel: i.options.getInteger('required-level') || 0,
+            requiredDaily: i.options.getInteger('required-daily-messages') || 0,
+            requiredWeekly: i.options.getInteger('required-weekly-messages') || 0,
+            requiredMonthly: i.options.getInteger('required-monthly-messages') || 0,
+            requiredTotal: i.options.getInteger('required-total-messages') || 0,
+            bypassRoles: ids(i.options.getString('requirement-bypass-roles')),
+            color: color(i.options.getString('color'), 0x5865F2),
+            endColor: color(i.options.getString('end-color'), 0x2ECC71)
+          };
+          const templateName = i.options.getString('use-template');
+          if (templateName) {
+            const t = templates[templateName.toLowerCase()];
+            if (!t) return i.reply({ content: 'Şablon bulunamadı. Önce /çekiliş şablon-kaydet kullan.', ephemeral: true });
+            Object.assign(g, t, { id: g.id, guildId: g.guildId, channelId: g.channelId, prize: g.prize, winnerCount: g.winnerCount, hostId: g.hostId, endsAt: g.endsAt, entries: [], winners: [], claimed: [], ended: false, messageId: null });
+          }
+          giveaways[g.id] = g;
+          const msg = await channel.send({ content: g.createMessage || undefined, embeds: [embed(g)], components: buttons(g) });
+          g.messageId = msg.id; save(GIVEAWAYS, giveaways);
+          return i.reply({ content: 'Çekiliş oluşturuldu: ' + msg.url, ephemeral: true });
+        }
+      }
+      if (i.commandName === 'çekilişi') {
+        const g = Object.values(giveaways).find(x => x.messageId === i.options.getString('mesaj-id') && x.guildId === i.guildId);
+        if (!g) return i.reply({ content: 'Çekiliş bulunamadı.', ephemeral: true });
+        if (!g.ended) return i.reply({ content: 'Önce çekilişi bitir.', ephemeral: true });
+        g.ended = false;
+        await endGiveaway(g, i.guild);
+        return i.reply({ content: 'Kazananlar yeniden çekildi.', ephemeral: true });
+      }
     }
-
-    await interaction.reply({
-      content: 'Mesaj basariyla gonderildi.',
-      ephemeral: true
-    });
-  } catch (error) {
-    console.error('Mesaj gonderilemedi:', error);
-    const reply = {
-      content: 'Mesaj gonderilemedi. Botun kanalda Mesaj Gonder ve Embed Baglantilari izinlerini kontrol et.',
-      ephemeral: true
-    };
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp(reply);
-    } else {
-      await interaction.reply(reply);
+    if (i.isButton()) {
+      const parts = i.customId.split(':');
+      const action = parts[0], g = giveaways[parts[1]];
+      if (!g) return i.reply({ content: 'Çekiliş bulunamadı.', ephemeral: true });
+      if (action === 'gw_list') {
+        const list = g.entries.slice(0, 50).map((id, n) => (n + 1) + '. <@' + id + '>').join('\n') || 'Henüz katılan yok.';
+        return i.reply({ content: '**Katılımcılar (' + g.entries.length + '):**\n' + list + (g.entries.length > 50 ? '\n... diğerleri' : ''), ephemeral: true, allowedMentions: { parse: [] } });
+      }
+      if (g.ended) return i.reply({ content: 'Bu çekiliş sona ermiş.', ephemeral: true });
+      if (action === 'gw_join') {
+        if (g.entries.includes(i.user.id)) return i.reply({ content: 'Zaten katılmışsın.', ephemeral: true });
+        if (!(await eligible(i, g))) return i.reply({ content: 'Çekiliş şartlarını karşılamıyorsun.', ephemeral: true });
+        g.entries.push(i.user.id); save(GIVEAWAYS, giveaways);
+        await i.reply({ content: 'Çekilişe katıldın! Bol şans.', ephemeral: true });
+        return refresh(g, i.guild);
+      }
+      if (action === 'gw_leave') {
+        if (!g.entries.includes(i.user.id)) return i.reply({ content: 'Katılımcı değilsin.', ephemeral: true });
+        g.entries = g.entries.filter(x => x !== i.user.id); save(GIVEAWAYS, giveaways);
+        await i.reply({ content: 'Çekilişten ayrıldın.', ephemeral: true });
+        return refresh(g, i.guild);
+      }
+    }
+  } catch (e) {
+    console.error(e);
+    const msg = { content: 'İşlem sırasında hata oluştu. Bot izinlerini ve konsol kayıtlarını kontrol et.', ephemeral: true };
+    if (i.isRepliable()) {
+      if (i.replied || i.deferred) await i.followUp(msg).catch(() => {});
+      else await i.reply(msg).catch(() => {});
     }
   }
 });
