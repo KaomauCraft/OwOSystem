@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const config = require('./config');
+const features = require('./features');
 const {
   Client, GatewayIntentBits, SlashCommandBuilder, ChannelType, EmbedBuilder,
   REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits,
@@ -141,6 +142,7 @@ function editGreetingModal(type, cfg) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages] });
+features.init(client);
 
 function duration(value) {
   const s = String(value || '').trim();
@@ -297,6 +299,7 @@ const giveaway = new SlashCommandBuilder().setName('çekiliş').setDescription('
 const reroll = new SlashCommandBuilder().setName('çekilişi').setDescription('Çekiliş sonuçlarını yönet')
   .addSubcommand(s => s.setName('yeniden-çek').setDescription('Kazananları yeniden belirle').addStringOption(o => o.setName('mesaj-id').setDescription('Çekiliş mesaj ID').setRequired(true)));
 const commands = [
+  ...features.commands,
   new SlashCommandBuilder().setName('botyaz').setDescription('Seçilen kanala normal mesaj gönder')
     .addChannelOption(o => o.setName('kanal').setDescription('Mesaj kanalı').addChannelTypes(ChannelType.GuildText).setRequired(true))
     .addStringOption(o => o.setName('mesaj').setDescription('Mesaj').setMaxLength(2000).setRequired(true)),
@@ -361,6 +364,7 @@ client.on('messageCreate', m => {
 
 client.on('interactionCreate', async i => {
   try {
+    if (await features.handle(client, i)) return;
     if (i.isChatInputCommand()) {
       if (i.commandName === 'karşılama-kurulum') {
         panelTargets.set(i.guildId + ':' + i.user.id, 'welcome');
