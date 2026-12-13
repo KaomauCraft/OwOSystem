@@ -308,7 +308,7 @@ const commands = [
     .addStringOption(o => o.setName('mesaj').setDescription('Kutulu mesaj').setMaxLength(4000).setRequired(true)),
   new SlashCommandBuilder().setName('karşılama-kurulum').setDescription('Hoş geldin ve görüşürüz sistemini ayarla').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   giveaway, reroll
-].map(x => x.toJSON());
+].map(x => typeof x.toJSON === 'function' ? x.toJSON() : x);
 
 client.once('ready', async () => {
   console.log('ChilSoftware hazır: ' + client.user.tag);
