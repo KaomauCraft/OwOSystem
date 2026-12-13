@@ -366,10 +366,21 @@ client.on('interactionCreate', async i => {
   try {
     if (await features.handle(client, i)) return;
     if (i.isChatInputCommand()) {
-      if (i.commandName === 'karşılama-kurulum') {
+      if (i.commandName === 'karşılama-kurulum' || i.commandName === 'greet') {
+        if (!config.admins.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({ content: 'Bu komut için yönetici yetkin yok.', ephemeral: true });
         panelTargets.set(i.guildId + ':' + i.user.id, 'welcome');
         const menu = new StringSelectMenuBuilder().setCustomId('ws_target').setPlaceholder('Hangi mesajı ayarlayacaksın?').addOptions({label:'Hoş Geldin Mesajı',value:'welcome',emoji:'👋'},{label:'Görüşürüz Mesajı',value:'goodbye',emoji:'🚪'});
         return i.reply({embeds:[panelEmbed('welcome')],components:[new ActionRowBuilder().addComponents(menu),...panelRows('welcome')],ephemeral:true});
+      }
+      if (i.commandName === 'ungreet') {
+        if (!config.admins.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({ content: 'Bu komut için yönetici yetkin yok.', ephemeral: true });
+        welcomeSettings[i.guildId] ||= {};
+        for (const type of ['welcome', 'goodbye']) {
+          const cfg = greetingConfig(i.guildId, type);
+          cfg.enabled = false;
+        }
+        saveGreetings();
+        return i.reply({ content: 'Hoş geldin ve görüşürüz sistemleri kapatıldı.', ephemeral: true });
       }
       if (i.commandName === 'botyaz' || i.commandName === 'kutubotyaz') {
         const ch = i.options.getChannel('kanal', true);
