@@ -325,20 +325,23 @@ client.once('ready', async () => {
 });
 
 client.on('guildMemberAdd', async member => {
-  try {
-    const roleIds = member.user.bot
-      ? [config.roles.bot, config.roles.botSecondary]
-      : [config.roles.member];
-    for (const roleId of roleIds) {
+  const roleIds = member.user.bot
+    ? [config.roles.bot, config.roles.botSecondary]
+    : [config.roles.member];
+
+  // Her rol ayrı denenir; ilk roldeki hata ikinci rolün denenmesini engellemez.
+  for (const roleId of roleIds) {
+    try {
       const role = await member.guild.roles.fetch(roleId).catch(() => null);
       if (!role) {
-        console.error(`Sunucu rolü bulunamadı (${roleId}).`);
+        console.error(`Sunucu rolü bulunamadı veya bota görünmüyor (${roleId}).`);
         continue;
       }
       await member.roles.add(role, 'Sunucuya katılan kullanıcı türüne göre otomatik rol');
+      console.log(`Otomatik rol verildi: ${role.name} (${role.id}) → ${member.user.tag}`);
+    } catch (error) {
+      console.error(`Rol verilemedi (${roleId}) → ${member.user.tag}:`, error);
     }
-  } catch (error) {
-    console.error('Otomatik üye rolü verilemedi:', error);
   }
 
   sendGreeting(member, 'welcome').catch(console.error);
