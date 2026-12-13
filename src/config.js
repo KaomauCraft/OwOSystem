@@ -1,35 +1,9 @@
-// ChilSoftware sunucu kanal ve kategori ID'leri
+// Yeni sunucunun rol ayarları.
+// Hoş geldin/görüşürüz ve çekiliş kanalları panellerden/komutlardan seçilir.
 module.exports = {
-  channels: {
-    contact: '1576288954984960080',
-    rules: '1576288954984960083',
-    announcements: '1576288954984960084',
-    boosts: '1576288954984960085',
-    events: '1576288954984960086',
-    security: '1576288954984960087',
-    support: '1576288954984960089',
-    dealer: '1576301011943948399',
-    giveaway: '1576288955186553074',
-    chat: '1576288955186553077',
-    botCommands: '1576288955186553078',
-    gallery: '1576288955186553079',
-    suggestions: '1576288955186553080',
-    marketplace: '1576288955186553081',
-    owo: '1576288955186553082',
-    delivery: '1576288955496796312',
-    serviceInfo: '1576288955496796313',
-    cardless: '1576288955496796314',
-    owoHuntBot: '1576298601439826141',
-    dealerApplication: '1576301514274640002',
-    supports: '1576288955748450470',
-    deliveryChannel: '1576288955748450471'
-  },
-  categories: {
-    serverInfo: '1576288954984960081',
-    giveaway: '1576288955186553073',
-    community: '1576288955186553076',
-    orderDelivery: '1576288955496796311',
-    serviceInfo: '1576298240629018684',
-    software: '1576288955496796315'
+  roles: {
+    member: '1581729560624632003',
+    bot: '1581729560624632002',
+    botSecondary: '1581729560783880286'
   }
 };
