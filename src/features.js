@@ -98,7 +98,7 @@ async function handle(client,i){
      tickets[ticketChannel.id]={ownerId:i.user.id,guildId:i.guildId};save('tickets.json',tickets);
      await ticketChannel.send({content:'<@'+i.user.id+'> destek talebin oluşturuldu.',components:[new R().addComponents(new B().setCustomId('ticket_close').setLabel('Ticket kapat').setStyle(S.Danger))]});
      return i.editReply({content:'Ticket oluşturuldu: '+ticketChannel});
-   }catch(error){console.error('Destek ticketı oluşturulamadı:',error);return i.editReply({content:'Ticket oluşturulamadı. Discord hatası: '+(error.code||error.message||'Bilinmeyen hata')})}
+   }catch(error){console.error('Destek ticketı oluşturulamadı:',{name:error.name,code:error.code,message:error.message,status:error.status,rawError:error.rawError,stack:error.stack});const detail=error.rawError?.message||error.message||'Bilinmeyen hata';return i.editReply({content:'Ticket oluşturulamadı. Discord hatası: '+(error.code||'Bilinmiyor')+' — '+String(detail).slice(0,700)})}
  }
  if(i.customId==='ticket_close'){const t=ti(i.channel);if(!t||(!allowed(i)&&t.ownerId!==i.user.id))return i.reply({content:'Ticket kapatma yetkin yok.',ephemeral:true});delete tickets[i.channel.id];save('tickets.json',tickets);await i.reply('Ticket kapatılıyor...');setTimeout(()=>i.channel.delete().catch(()=>{}),4000);return}
  if(i.customId.startsWith('fg:')){const g=giveaways[i.customId.slice(3)];if(!g||g.ended)return i.reply({content:'Çekiliş bitti.',ephemeral:true});if(g.entries.includes(i.user.id))return i.reply({content:'Zaten katıldın.',ephemeral:true});g.entries.push(i.user.id);save('feature-giveaways.json',giveaways);return i.reply({content:'Katıldın!',ephemeral:true})}
