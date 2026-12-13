@@ -383,6 +383,7 @@ client.on('interactionCreate', async i => {
         return i.reply({ content: 'Hoş geldin ve görüşürüz sistemleri kapatıldı.', ephemeral: true });
       }
       if (i.commandName === 'botyaz' || i.commandName === 'kutubotyaz') {
+        if (!config.admins.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({ content: 'Bu komut için yönetici yetkin yok.', ephemeral: true });
         const ch = i.options.getChannel('kanal', true);
         const msg = i.options.getString('mesaj', true);
         if (i.commandName === 'botyaz') await ch.send({ content: msg, allowedMentions: { parse: [] } });
@@ -390,6 +391,7 @@ client.on('interactionCreate', async i => {
         return i.reply({ content: 'Mesaj gönderildi.', ephemeral: true });
       }
       if (i.commandName === 'çekiliş') {
+        if (!config.admins.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({ content: 'Bu komut için yönetici yetkin yok.', ephemeral: true });
         const sub = i.options.getSubcommand();
         if (sub === 'şablon-kaydet') {
           const g = Object.values(giveaways).find(x => x.messageId === i.options.getString('mesaj-id') && x.guildId === i.guildId);
@@ -452,6 +454,7 @@ client.on('interactionCreate', async i => {
         }
       }
       if (i.commandName === 'çekilişi') {
+        if (!config.admins.includes(i.user.id) && !i.memberPermissions?.has(PermissionFlagsBits.Administrator)) return i.reply({ content: 'Bu komut için yönetici yetkin yok.', ephemeral: true });
         const g = Object.values(giveaways).find(x => x.messageId === i.options.getString('mesaj-id') && x.guildId === i.guildId);
         if (!g) return i.reply({ content: 'Çekiliş bulunamadı.', ephemeral: true });
         if (!g.ended) return i.reply({ content: 'Önce çekilişi bitir.', ephemeral: true });
