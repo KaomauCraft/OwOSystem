@@ -94,13 +94,17 @@ async function handle(client,i){
    const requester=await i.guild.members.fetch(i.user.id).catch(()=>null);
    if(!requester)return i.editReply({content:'Ticket açan kullanıcı sunucuda bulunamadı.'});
    const adminMembers=(await Promise.all([...admins].map(id=>i.guild.members.fetch(id).catch(()=>null)))).filter(Boolean);
+   const supportRole=await i.guild.roles.fetch('1581729560624632007').catch(()=>null);
+   if(!supportRole)return i.editReply({content:'Destek yetkilisi rolü bulunamadı. Rol ID: 1581729560624632007'});
    const name='destek-'+i.user.username.toLowerCase().replace(/[^a-z0-9-]/g,'-').slice(0,40);
-   const overwrites=[{id:i.guild.roles.everyone.id,deny:[P.ViewChannel]},{id:requester.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]},{id:botMember.id,allow:[P.ViewChannel,P.SendMessages,P.ManageChannels,P.ReadMessageHistory]},...adminMembers.map(m=>({id:m.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]}))];
+   const overwrites=[{id:i.guild.roles.everyone.id,deny:[P.ViewChannel]},{id:requester.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]},{id:botMember.id,allow:[P.ViewChannel,P.SendMessages,P.ManageChannels,P.ReadMessageHistory]},{id:supportRole.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]},...adminMembers.map(m=>({id:m.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]}))];
    try{
      const ticketChannel=await i.guild.channels.create({name,type:T.GuildText,parent:category.id,permissionOverwrites:overwrites,reason:'Destek talebi - '+i.user.tag});
      tickets[ticketChannel.id]={ownerId:i.user.id,guildId:i.guildId};save('tickets.json',tickets);
-     await ticketChannel.send({content:'<@'+i.user.id+'> destek talebin oluşturuldu.',components:[new R().addComponents(new B().setCustomId('ticket_close').setLabel('Ticket kapat').setStyle(S.Danger))]});
-     return i.editReply({content:'Ticket oluşturuldu: '+ticketChannel});
+     const moderatorMentions=adminMembers.map(m=>'<@'+m.id+'>').join(' ');
+     const ticketEmbed=new E().setColor(0x5865F2).setTitle('🎫 Yeni Destek Talebi').setDescription('Destek talebin başarıyla oluşturuldu. Yetkili ekibimiz en kısa sürede seninle ilgilenecek.\n\nLütfen sorununuzu veya talebinizi bu kanalda ayrıntılı şekilde açıklayın. Gerekirse ekran görüntüsü ve ilgili bilgileri paylaşabilirsiniz.').addFields({name:'👤 Talep Sahibi',value:'<@'+i.user.id+'>',inline:true},{name:'🆔 Kullanıcı ID',value:i.user.id,inline:true},{name:'📁 Ticket Kanalı',value:ticketChannel.toString(),inline:true},{name:'🛡️ Destek Ekibi',value:supportRole.toString(),inline:true},{name:'📌 Durum',value:'Yetkili yanıtı bekleniyor',inline:true}).setFooter({text:'Tickos Shop • Destek Sistemi'}).setTimestamp();
+     await ticketChannel.send({content:'<@'+i.user.id+'> '+supportRole.toString()+(moderatorMentions?' '+moderatorMentions:''),embeds:[ticketEmbed],components:[new R().addComponents(new B().setCustomId('ticket_close').setLabel('🔒 Ticket kapat').setStyle(S.Danger))],allowedMentions:{users:[i.user.id,...adminMembers.map(m=>m.id)],roles:[supportRole.id]}});
+     return i.editReply({content:'✅ Destek talebin başarıyla oluşturuldu!\n📁 Ticket kanalın: '+ticketChannel+'\n🛡️ Destek ekibimiz ve moderatörler bilgilendirildi. Lütfen talebini yeni kanalda ayrıntılı şekilde açıkla.'});
    }catch(error){console.error('Destek ticketı oluşturulamadı:',{name:error.name,code:error.code,message:error.message,status:error.status,rawError:error.rawError,stack:error.stack});const detail=error.rawError?.message||error.message||'Bilinmeyen hata';return i.editReply({content:'Ticket oluşturulamadı. Discord hatası: '+(error.code||'Bilinmiyor')+' — '+String(detail).slice(0,700)})}
  }
  if(i.customId==='ticket_close'){const t=ti(i.channel);if(!t||(!allowed(i)&&t.ownerId!==i.user.id))return i.reply({content:'Ticket kapatma yetkin yok.',ephemeral:true});delete tickets[i.channel.id];save('tickets.json',tickets);await i.reply('Ticket kapatılıyor...');setTimeout(()=>i.channel.delete().catch(()=>{}),4000);return}
