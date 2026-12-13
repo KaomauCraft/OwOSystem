@@ -2,6 +2,7 @@ require('dotenv').config();
 const fs = require('node:fs');
 const path = require('node:path');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const config = require('./config');
 const {
   Client, GatewayIntentBits, SlashCommandBuilder, ChannelType, EmbedBuilder,
   REST, Routes, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits,
@@ -326,8 +327,8 @@ client.once('ready', async () => {
 client.on('guildMemberAdd', async member => {
   try {
     const roleId = member.user.bot
-      ? '1576298683807310025'
-      : '1576288954402078814';
+      ? config.roles.bot
+      : config.roles.member;
     const role = await member.guild.roles.fetch(roleId).catch(() => null);
     if (!role) {
       console.error(`ChilSoftware: ${member.user.bot ? 'Bot' : 'Üye'} rolü bulunamadı (${roleId}).`);
