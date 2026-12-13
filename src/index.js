@@ -326,13 +326,15 @@ client.once('ready', async () => {
 
 client.on('guildMemberAdd', async member => {
   try {
-    const roleId = member.user.bot
-      ? config.roles.bot
-      : config.roles.member;
-    const role = await member.guild.roles.fetch(roleId).catch(() => null);
-    if (!role) {
-      console.error(`ChilSoftware: ${member.user.bot ? 'Bot' : 'Üye'} rolü bulunamadı (${roleId}).`);
-    } else {
+    const roleIds = member.user.bot
+      ? [config.roles.bot, config.roles.botSecondary]
+      : [config.roles.member];
+    for (const roleId of roleIds) {
+      const role = await member.guild.roles.fetch(roleId).catch(() => null);
+      if (!role) {
+        console.error(`Sunucu rolü bulunamadı (${roleId}).`);
+        continue;
+      }
       await member.roles.add(role, 'Sunucuya katılan kullanıcı türüne göre otomatik rol');
     }
   } catch (error) {
