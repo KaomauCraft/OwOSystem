@@ -91,8 +91,11 @@ async function handle(client,i){
    const needed=[P.ManageChannels,P.ViewChannel];
    const missing=needed.filter(p=>!botMember.permissions.has(p));
    if(missing.length)return i.editReply({content:'Botta Kanalı Yönet ve Kanalları Görüntüle izinleri eksik.'});
+   const requester=await i.guild.members.fetch(i.user.id).catch(()=>null);
+   if(!requester)return i.editReply({content:'Ticket açan kullanıcı sunucuda bulunamadı.'});
+   const adminMembers=(await Promise.all([...admins].map(id=>i.guild.members.fetch(id).catch(()=>null)))).filter(Boolean);
    const name='destek-'+i.user.username.toLowerCase().replace(/[^a-z0-9-]/g,'-').slice(0,40);
-   const overwrites=[{id:i.guild.roles.everyone.id,deny:[P.ViewChannel]},{id:i.user.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]},{id:client.user.id,allow:[P.ViewChannel,P.SendMessages,P.ManageChannels,P.ReadMessageHistory]},...[...admins].map(id=>({id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]}))];
+   const overwrites=[{id:i.guild.roles.everyone.id,deny:[P.ViewChannel]},{id:requester.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]},{id:botMember.id,allow:[P.ViewChannel,P.SendMessages,P.ManageChannels,P.ReadMessageHistory]},...adminMembers.map(m=>({id:m.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]}))];
    try{
      const ticketChannel=await i.guild.channels.create({name,type:T.GuildText,parent:category.id,permissionOverwrites:overwrites,reason:'Destek talebi - '+i.user.tag});
      tickets[ticketChannel.id]={ownerId:i.user.id,guildId:i.guildId};save('tickets.json',tickets);
